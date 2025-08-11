@@ -34,7 +34,7 @@ class MeArmController {
                         Z: { type: ArgumentType.NUMBER, defaultValue: 100 },
                         F: { type: ArgumentType.NUMBER, defaultValue: 900 }
                     }
-                },
+                }
                 {
                     opcode: 'setGripper',
                     blockType: BlockType.COMMAND,
