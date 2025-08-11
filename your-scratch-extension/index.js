@@ -1,100 +1,116 @@
+// Filename: your-scratch-extension/index.js
+
 const BlockType = require('../../extension-support/block-type');
 const ArgumentType = require('../../extension-support/argument-type');
-const TargetType = require('../../extension-support/target-type');
+const log = require('../../util/log');
 
-class Scratch3YourExtension {
-
-    constructor (runtime) {
-        // put any setup for your extension here
+class MeArmController {
+    constructor(runtime) {
+        this.runtime = runtime;
+        this.peripheral = null;
     }
 
-    /**
-     * Returns the metadata about your extension.
-     */
-    getInfo () {
+    getInfo() {
         return {
-            // unique ID for your extension
-            id: 'yourScratchExtension',
-
-            // name that will be displayed in the Scratch UI
-            name: 'Demo',
-
-            // colours to use for your extension blocks
-            color1: '#000099',
-            color2: '#660066',
-
-            // icons to display
-            blockIconURI: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAkAAAAFCAAAAACyOJm3AAAAFklEQVQYV2P4DwMMEMgAI/+DEUIMBgAEWB7i7uidhAAAAABJRU5ErkJggg==',
-            menuIconURI: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAkAAAAFCAAAAACyOJm3AAAAFklEQVQYV2P4DwMMEMgAI/+DEUIMBgAEWB7i7uidhAAAAABJRU5ErkJggg==',
-
-            // your Scratch blocks
+            id: 'meArm',
+            name: 'MeArm Controller', // Change this to the name you want
+            color1: '#0FBD8C',
+            color2: '#0DA57A',
+            
             blocks: [
                 {
-                    // name of the function where your block code lives
-                    opcode: 'myFirstBlock',
-
-                    // type of block - choose from:
-                    //   BlockType.REPORTER - returns a value, like "direction"
-                    //   BlockType.BOOLEAN - same as REPORTER but returns a true/false value
-                    //   BlockType.COMMAND - a normal command block, like "move {} steps"
-                    //   BlockType.HAT - starts a stack if its value changes from false to true ("edge triggered")
-                    blockType: BlockType.REPORTER,
-
-                    // label to display on the block
-                    text: 'My first block [MY_NUMBER] and [MY_STRING]',
-
-                    // true if this block should end a stack
-                    terminal: false,
-
-                    // where this block should be available for code - choose from:
-                    //   TargetType.SPRITE - for code in sprites
-                    //   TargetType.STAGE  - for code on the stage / backdrop
-                    // remove one of these if this block doesn't apply to both
-                    filter: [ TargetType.SPRITE, TargetType.STAGE ],
-
-                    // arguments used in the block
+                    opcode: 'connect',
+                    blockType: BlockType.COMMAND,
+                    text: 'Connect to MeArm'
+                },
+                '---',
+                {
+                    opcode: 'moveLinearly',
+                    blockType: BlockType.COMMAND,
+                    text: 'Move Linearly to X:[X] Y:[Y] Z:[Z] at speed:[F]',
                     arguments: {
-                        MY_NUMBER: {
-                            // default value before the user sets something
-                            defaultValue: 123,
-
-                            // type/shape of the parameter - choose from:
-                            //     ArgumentType.ANGLE - numeric value with an angle picker
-                            //     ArgumentType.BOOLEAN - true/false value
-                            //     ArgumentType.COLOR - numeric value with a colour picker
-                            //     ArgumentType.NUMBER - numeric value
-                            //     ArgumentType.STRING - text value
-                            //     ArgumentType.NOTE - midi music value with a piano picker
-                            type: ArgumentType.NUMBER
-                        },
-                        MY_STRING: {
-                            // default value before the user sets something
-                            defaultValue: 'hello',
-
-                            // type/shape of the parameter - choose from:
-                            //     ArgumentType.ANGLE - numeric value with an angle picker
-                            //     ArgumentType.BOOLEAN - true/false value
-                            //     ArgumentType.COLOR - numeric value with a colour picker
-                            //     ArgumentType.NUMBER - numeric value
-                            //     ArgumentType.STRING - text value
-                            //     ArgumentType.NOTE - midi music value with a piano picker
-                            type: ArgumentType.STRING
-                        }
+                        X: { type: ArgumentType.NUMBER, defaultValue: 100 },
+                        Y: { type: ArgumentType.NUMBER, defaultValue: 0 },
+                        Z: { type: ArgumentType.NUMBER, defaultValue: 100 },
+                        F: { type: ArgumentType.NUMBER, defaultValue: 900 }
+                    }
+                },
+                {
+                    opcode: 'setGripper',
+                    blockType: BlockType.COMMAND,
+                    text: 'Set Gripper to angle [ANGLE]',
+                    arguments: {
+                        ANGLE: { type: ArgumentType.ANGLE, defaultValue: 90 }
+                    }
+                },
+                {
+                    opcode: 'openGripper',
+                    blockType: BlockType.COMMAND,
+                    text: 'Open Gripper'
+                },
+                {
+                    opcode: 'closeGripper',./3-run-private.sh
+                    blockType: BlockType.COMMAND,
+                    text: 'Close Gripper'
+                },
+                {
+                    opcode: 'wait',
+                    blockType: BlockType.COMMAND,
+                    text: 'Wait for [SECONDS] seconds',
+                    arguments: {
+                        SECONDS: { type: ArgumentType.NUMBER, defaultValue: 1 }
                     }
                 }
             ]
         };
     }
 
+    connect() {
+        if (this.peripheral) return;
+        this.runtime.getPeripheralManager().connect('meArm', 0, null)
+            .then(p => {
+                this.peripheral = p;
+                log.log('MeArm connected!');
+            });
+    }
 
-    /**
-     * implementation of the block with the opcode that matches this name
-     *  this will be called when the block is used
-     */
-    myFirstBlock ({ MY_NUMBER, MY_STRING }) {
-        // example implementation to return a string
-        return MY_STRING + ' : doubled would be ' + (MY_NUMBER * 2);
+    sendCommand(command) {
+        if (!this.peripheral) {
+            log.warn('MeArm not connected.');
+            return;
+        }
+        const data = command + '\n';
+        const buffer = new TextEncoder().encode(data);
+        return this.peripheral.write(buffer);
+    }
+
+    moveLinearly({ X, Y, Z, F }) {
+        const gcode = `G1 X${X} Y${Y} Z${Z} F${F}`;
+        this.sendCommand(gcode);
+        return new Promise(resolve => setTimeout(resolve, 500));
+    }
+
+    setGripper({ ANGLE }) {
+        const gcode = `M106 S${ANGLE}`;
+        this.sendCommand(gcode);
+        return new Promise(resolve => setTimeout(resolve, 300));
+    }
+    
+    openGripper() {
+        return this.setGripper({ ANGLE: 120 }); // Set your "open" angle
+    }
+
+    closeGripper() {
+        return this.setGripper({ ANGLE: 30 }); // Set your "closed" angle
+    }
+
+    wait({ SECONDS }) {
+        return new Promise(resolve => {
+            setTimeout(() => {
+                resolve();
+            }, SECONDS * 1000);
+        });
     }
 }
 
-module.exports = Scratch3YourExtension;
+module.exports = MeArmController;
