@@ -34,7 +34,7 @@ class MeArmController {
                         Z: { type: ArgumentType.NUMBER, defaultValue: 100 },
                         F: { type: ArgumentType.NUMBER, defaultValue: 900 }
                     }
-                }
+                },
                 {
                     opcode: 'setGripper',
                     blockType: BlockType.COMMAND,
@@ -49,7 +49,7 @@ class MeArmController {
                     text: 'Open Gripper'
                 },
                 {
-                    opcode: 'closeGripper',./3-run-private.sh
+                    opcode: 'closeGripper',
                     blockType: BlockType.COMMAND,
                     text: 'Close Gripper'
                 },
